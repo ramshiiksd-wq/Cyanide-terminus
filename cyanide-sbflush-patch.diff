@@ -1,0 +1,24 @@
+diff --git a/Cyanide/SettingsViewController.m b/Cyanide/SettingsViewController.m
+index 8524ff0..6d95ab8 100644
+--- a/Cyanide/SettingsViewController.m
++++ b/Cyanide/SettingsViewController.m
+@@ -7542,6 +7542,19 @@ static void settings_terminus_close_for_background(void)
+         endTask();
+     }];
+     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
++        // --- Community sbflush patch (unofficial) ------------------------
++        // Try to restore the socket carrier IMMEDIATELY on backgrounding,
++        // before the grace sleep. The receive-count fix (cc 8 -> 0) must land
++        // before iOS can SIGKILL the suspended app and close the socket
++        // itself, which panics in sbflush (uipc_socket2.c:1768). This only
++        // fires when nothing is in flight; otherwise it falls through to the
++        // original grace + wait loop below, unchanged.
++        if (settings_terminus_close_if_idle()) {
++            printf("[SETTINGS] background: closed kernel access immediately (sbflush patch)\n");
++            dispatch_async(dispatch_get_main_queue(), endTask);
++            return;
++        }
++        // ----------------------------------------------------------------
+         sleep((unsigned)kTerminusBackgroundGraceSeconds);
+         // A run can outlast the grace time: wait for it, however long.
+         while (generation == g_terminus_background_generation && g_app_in_background &&

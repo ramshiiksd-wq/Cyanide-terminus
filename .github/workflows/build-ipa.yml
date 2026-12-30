@@ -1,0 +1,42 @@
+# Build an unsigned Cyanide IPA on GitHub's macOS runners,
+# applying the sbflush background-close patch first.
+# Put this file at: .github/workflows/build-ipa.yml
+# Also add cyanide-sbflush-patch.diff at the repo root.
+# Run it from the Actions tab, then download the "Cyanide-ipa" artifact.
+name: Build Cyanide IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Apply the sbflush patch
+        run: |
+          if [ -f cyanide-sbflush-patch.diff ]; then
+            git apply --verbose cyanide-sbflush-patch.diff
+            echo "Patch applied."
+          else
+            echo "No patch file found; building unmodified." 
+          fi
+
+      - name: Use the latest Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Build the unsigned IPA
+        run: |
+          chmod +x build.sh scripts/*.sh || true
+          ./build.sh
+
+      - name: Upload the IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cyanide-ipa
+          path: build/*.ipa
+          if-no-files-found: error
